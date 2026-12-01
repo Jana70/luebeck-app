@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Lost-in-Lübeck</title>
+
+    <!-- 📱 APP-FÄHIGKEIT (Progressive Web App Meta Tags) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Lübeck-App">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#8a1c1c">
+
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="icon-192.png">
+
+    <style>
+        :root {
+            --primary: #8a1c1c; /* Hanseatisches Rot */
+            --bg: #f4f4f9;
+            --text: #333;
+            --white: #fff;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 0; line-height: 1.5; }
+        header { background-color: var(--primary); color: var(--white); padding: calc(15px + env(safe-area-inset-top)) 15px 15px; text-align: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .container { padding: 15px; max-width: 600px; margin: 0 auto; padding-bottom: 50px; }
+        .hidden { display: none !important; }
+        .card { background: var(--white); border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h3, h4 { margin-top: 0; color: var(--primary); }
+        input[type="text"], textarea { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-family: inherit; font-size: 16px; }
+        button { background-color: var(--primary); color: var(--white); border: none; padding: 12px; width: 100%; border-radius: 5px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        button.secondary { background-color: #555; }
+        button.success { background-color: #28a745; }
+        
+        /* Quiz & Tasks */
+        .quiz-question { margin-bottom: 20px; background: #fafafa; padding: 15px; border-radius: 8px; border-left: 4px solid var(--primary); }
+        .quiz-options label { display: block; background: #eee; padding: 10px; margin-bottom: 5px; border-radius: 5px; cursor: pointer; }
+        .correct { background-color: #d4edda !important; border: 1px solid #c3e6cb; }
+        .wrong { background-color: #f8d7da !important; border: 1px solid #f5c6cb; }
+        .task-box { background: #e9ecef; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+        
+        /* Generator Box */
+        .generator-box { text-align: center; padding: 20px; background: #fff3cd; border: 2px dashed #ffeeba; border-radius: 10px; margin: 15px 0; }
+        .result-text { font-size: 1.2em; font-weight: bold; color: #856404; margin-top: 10px; }
+        
+        /* Checklist */
+        .checklist-item { margin: 10px 0; font-size: 1.1em; }
+        .checklist-item input { transform: scale(1.5); margin-right: 10px; }
+        .hint { font-size: 0.85em; color: #555; }
+        #storage-warning { background: #f8d7da; padding: 10px; text-align: center; font-weight: bold; }
+        button:disabled { opacity: 0.5; cursor: default; }
+        #sum-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h2 style="margin:0;">Lübeck-Challenge</h2>
+        <div id="user-display" style="font-size: 0.9em; margin-top: 5px;" class="hidden">Schüler/in: <span id="student-name-display"></span></div>
+    </header>
+
+    <div id="storage-warning" class="hidden" role="alert">⚠️ Dieses Handy speichert gerade nichts (privater Modus oder Speicher voll). Bitte normal im Browser öffnen und deinen Text zusätzlich in den Notizen sichern.</div>
+
+    <div class="container">
+        
+        <div id="install-box" class="card">
+            <b>📲 App auf dem Handy installieren</b>
+            <p class="hint">Am besten <b>vor</b> der Namenseingabe. Danach immer über das neue Symbol öffnen.</p>
+            <button id="install-button">Zum Startbildschirm hinzufügen</button>
+            <div id="install-help" class="task-box hidden" style="margin:10px 0 0;" aria-live="polite"></div>
+        </div>
+
+        <!-- 1. STARTBILDSCHIRM -->
+        <div id="screen-login" class="card">
+            <h3>Willkommen zur Deutsch-Exkursion!</h3>
+            <p>Jedes Gruppenmitglied muss am Ende seine eigene digitale Mappe hochladen. Gib hier deinen Namen ein, um deine persönliche App-Akte zu starten:</p>
+            <input type="text" id="nameInput" placeholder="Vorname + 1. Buchstabe Nachname" autocomplete="given-name">
+            <button onclick="login()">App starten</button>
+
+        </div>
+
+        <!-- 2. DASHBOARD (Übersicht) -->
+        <div id="screen-dashboard" class="hidden">
+            <div class="card" style="background-color: #e9ecef;">
+                <h4 style="color: #333;">⚙️ Rahmenbedingungen & Tandem-System</h4>
+                <ul style="font-size: 14px; padding-left: 20px; margin-bottom: 0;">
+                    <li><b>1. Eure Gruppengröße:</b> (2, 3 oder 4 Personen). Tauscht bei jeder Station die Rollen (Sprechen, Kamera, Recherche). <i>Tandem-Regel:</i> 2er-Gruppen helfen sich gegenseitig beim Filmen (jede erstellt aber ihr eigenes Produkt).</li>
+                    <li><b>2. Upload:</b> Teilt eure Medien sofort nach dem Erstellen untereinander (AirDrop/WhatsApp). Am Ende lädt jeder alles in seine eigene Mappe hoch. Wer nichts hochlädt, bekommt keine Punkte!</li>
+                    <li><b>3. Präsenzpflicht:</b> Jede/r muss in den Teamergebnissen zu hören oder zu sehen sein.</li>
+                    <li><b>4. Museums-Knigge:</b> Versucht, die Aufgaben direkt am Exponat zu lösen. Nur wenn Filmen/Fotografieren verboten ist oder ihr stark stört, weicht ihr nach draußen aus.</li>
+                </ul>
+            </div>
+            
+            <h3>Deine Stationen</h3>
+            <button class="secondary" onclick="showScreen('station-allgemein')">1. Lübeck Allgemein (Quiz)</button>
+            <button class="secondary" onclick="showScreen('station-willy')">2. Willy-Brandt-Haus</button>
+            <button class="secondary" onclick="showScreen('station-grass')">3. Günter-Grass-Haus</button>
+            <button class="secondary" onclick="showScreen('station-annen')">4. St. Annen Museum</button>
+            <button class="secondary" onclick="showScreen('station-theater')">5. Theater („Felix Krull“)</button>
+            <button class="secondary" onclick="showScreen('station-freizeit')">6. Wahlbereich: Freizeit & Specials</button>
+            
+            <hr style="margin: 25px 0;">
+            <button class="success" onclick="generateSummary()">📤 Abschluss & Padlet-Upload</button>
+        </div>
+
+        <!-- 3. STATION 1: LÜBECK ALLGEMEIN -->
+        <div id="station-allgemein" class="hidden">
+            <div class="card">
+                <h3>🏛️ 1. Lübeck Allgemein</h3>
+                
+                <div class="quiz-question">
+                    <p><b>1. Wie viele Nobelpreisträger sind eng mit Lübeck verbunden und uns auf dieser Fahrt „begegnet“?</b></p>
+                    <div class="quiz-options" id="q1">
+                        <label><input type="radio" name="q1" value="wrong"> einer</label>
+                        <label><input type="radio" name="q1" value="wrong"> zwei</label>
+                        <label><input type="radio" name="q1" value="correct"> drei</label>
+                        <label><input type="radio" name="q1" value="wrong"> vier</label>
+                    </div>
+                </div>
+
+                <div class="quiz-question">
+                    <p><b>2. Wie heißt das berühmte, spätgotische Stadttor aus rotem Backstein, das als Wahrzeichen Lübecks gilt?</b></p>
+                    <div class="quiz-options" id="q2">
+                        <label><input type="radio" name="q2" value="wrong"> Jevertor</label>
+                        <label><input type="radio" name="q2" value="wrong"> Beckstor</label>
+                        <label><input type="radio" name="q2" value="wrong"> Veltinstor</label>
+                        <label><input type="radio" name="q2" value="correct"> Holstentor</label>
+                    </div>
+                </div>
+
+                <div class="quiz-question">
+                    <p><b>3. Welche historische architektonische Besonderheit findet sich in Lübecks Altstadt, die wir bei unserem Rundgang besichtigt haben?</b></p>
+                    <div class="quiz-options" id="q3">
+                        <label><input type="radio" name="q3" value="wrong"> Tunnelhäuser</label>
+                        <label><input type="radio" name="q3" value="correct"> Ganghäuser</label>
+                        <label><input type="radio" name="q3" value="wrong"> Kellerhäuser</label>
+                    </div>
+                </div>
+
+                <button onclick="checkAnswers(['q1', 'q2', 'q3'])">Antworten prüfen & speichern</button>
+                <button class="secondary" onclick="showScreen('screen-dashboard')">Zurück zur Übersicht</button>
+            </div>
+        </div>
+
+        <!-- 4. STATION 2: WILLY-BRANDT-HAUS -->
+        <div id="station-willy" class="hidden">
+            <div class="card">
+                <h3>🕊️ 2. Willy-Brandt-Haus</h3>
+                
+                <div class="task-box">
+                    <b>A. Hauptaufgabe: „Der Zeitzeugen-Podcast“ (Audio/Video, 60–90 Sek.)</b><br>
+                    • <b>Arbeitsauftrag:</b> Sucht euch in der Ausstellung ein spezifisches, kleines Exponat (ein Dokument, einen Gegenstand, ein Plakat) aus, das euch überrascht oder besonders beeindruckt hat.<br>
+                    • <b>Aufnahme:</b> Positioniert euch direkt an eurem gewählten Exponat (Plan B: vor dem Gebäude) und nehmt im Team ein Statement auf. Beschreibt das Objekt für die Zuhörer und schlagt die Brücke ins Heute: <i>„Dieses Objekt zeigt uns... Übertragen auf unsere heutige Zeit / die aktuelle Politik bedeutet das für uns...“</i>
+                </div>
+                
+                <h4>B. Multiple Choice</h4>
+                <div class="quiz-question">
+                    <p><b>1. Wie lautete Willy Brandts bürgerlicher Geburtsname?</b></p>
+                    <div class="quiz-options" id="q4">
+                        <label><input type="radio" name="q4" value="wrong"> Klaus Schindler</label>
+                        <label><input type="radio" name="q4" value="correct"> Herbert Frahm</label>
+                        <label><input type="radio" name="q4" value="wrong"> Otto Fischer</label>
+                    </div>
+                </div>
+
+                <div class="quiz-question">
+                    <p><b>2. Welche Rolle spielte Willy Brandt im Widerstand gegen den Nationalsozialismus?</b></p>
+                    <div class="quiz-options" id="q5">
+                        <label><input type="radio" name="q5" value="wrong"> Er kämpfte als Soldat gegen die Wehrmacht.</label>
+                        <label><input type="radio" name="q5" value="wrong"> Er leitete eine Untergrunddruckerei in Berlin.</label>
+                        <label><input type="radio" name="q5" value="correct"> Er war im skandinavischen Exil als Journalist und Politiker aktiv.</label>
+                    </div>
+                </div>
+
+                <div class="quiz-question">
+                    <p><b>3. Was symbolisierte Willy Brandts historischer „Kniefall von Warschau“ (1970)?</b></p>
+                    <div class="quiz-options" id="q6">
+                        <label><input type="radio" name="q6" value="correct"> Die Bitte um Vergebung für deutsche Verbrechen im Zweiten Weltkrieg.</label>
+                        <label><input type="radio" name="q6" value="wrong"> Die Anerkennung der Oder-Neiße-Grenze.</label>
+                        <label><input type="radio" name="q6" value="wrong"> Seine Entschuldigung für die deutsche Politik nach 1945.</label>
+                    </div>
+                </div>
+
+                <button onclick="checkAnswers(['q4', 'q5', 'q6'])">Antworten prüfen & speichern</button>
+                <button class="secondary" onclick="showScreen('screen-dashboard')">Zurück zur Übersicht</button>
+            </div>
+        </div>
+
+        <!-- 5. STATION 3: GÜNTER-GRASS-HAUS -->
+        <div id="station-grass" class="hidden">
+            <div class="card">
+                <h3>🎨 3. Günter-Grass-Haus</h3>
+                
+                <div class="task-box">
+                    <b>A. Hauptaufgabe: „Wort und Bild“ (Foto + Text, max. 150 Wörter)</b><br>
+                    • <b>Arbeitsauftrag:</b> Sucht direkt in der Ausstellung nach einer bestimmten Skulptur oder Grafik von Grass und lest einen der dort ausgestellten Textauszüge.<br>
+                    • <b>Umsetzung:</b> Schießt euer Beweisfoto (Gruppen-Selfie) direkt beim Kunstwerk im Raum (Plan B: im Skulpturengarten).<br><br>
+                    👇 <b>Tippt euren Text direkt hier in die App ein:</b><br>
+                    Verfasst einen kurzen Text (Kürzestgeschichte, innerer Monolog oder Gedicht), der beschreibt, wie das visuelle Kunstwerk zusammen mit dem Textausschnitt auf euch wirkt.
+                    <textarea id="grass-text" rows="5" placeholder="Euer Text (max. 150 Wörter)..."></textarea>
+                    <div class="hint"><span id="word-count">0</span> / 150 Wörter · wird beim Tippen automatisch gespeichert</div>
+                    <button onclick="saveText()" style="background-color:#17a2b8; padding:8px;">Text in der App speichern</button>
+                </div>
+                
+                <h4>B. Multiple Choice</h4>
+                <div class="quiz-question">
+                    <p><b>1. Neben der Literatur war Günter Grass auch intensiv in welchem Bereich tätig?</b></p>
+                    <div class="quiz-options" id="q7">
+                        <label><input type="radio" name="q7" value="correct"> Als Bildhauer, Grafiker und Maler</label>
+                        <label><input type="radio" name="q7" value="wrong"> Als Architekt</label>
+                        <label><input type="radio" name="q7" value="wrong"> Als Schauspieler</label>
+                    </div>
+                </div>
+
+                <div class="quiz-question">
+                    <p><b>2. Welcher Roman von Grass machte ihn 1959 schlagartig weltberühmt?</b></p>
+                    <div class="quiz-options" id="q8">
+                        <label><input type="radio" name="q8" value="wrong"> Katz und Maus</label>
+                        <label><input type="radio" name="q8" value="wrong"> Im Krebsgang</label>
+                        <label><input type="radio" name="q8" value="correct"> Die Blechtrommel</label>
+                    </div>
+                </div>
+
+                <div class="quiz-question">
+                    <p><b>3. Wie kommt man auf dem schnellsten Weg vom Willy-Brandt-Haus zum Günter-Grass-Haus?</b></p>
+                    <div class="quiz-options" id="q9">
+                        <label><input type="radio" name="q9" value="wrong"> durch den Keller</label>
+                        <label><input type="radio" name="q9" value="correct"> Durch den Garten</label>
+                        <label><input type="radio" name="q9" value="wrong"> um die Straßenecke</label>
+                    </div>
+                </div>
+
+                <button onclick="checkAnswers(['q7', 'q8', 'q9'])">Antworten prüfen & speichern</button>
+                <button class="secondary" onclick="showScreen('screen-dashboard')">Zurück zur Übersicht</button>
+            </div>
+        </div>
+
+        <!-- 6. STATION 4: ST. ANNEN MUSEUM -->
+        <div id="station-annen" class="hidden">
+            <div class="card">
+                <h3>📖 4. St. Annen Museum – „Family Affairs“</h3>
+                
+                <div class="task-box">
+                    <b>A. Hauptaufgabe: „Das Beziehungs-Interview“ (Video/Rollenspiel, ca. 2 Min.)</b><br>
+                    • <b>Arbeitsauftrag:</b> Euer Wissen stammt ausschließlich aus der Führung. Zieht zwei Mitglieder der Familie Mann. Merkt euch während der Führung einen konkreten Konflikt zwischen diesen beiden Personen.<br>
+                    
+                    <div class="generator-box">
+                        Klickt hier, um euer Paar zu ziehen:<br>
+                        <button onclick="drawFamily()" style="width:auto; margin:10px auto;">Familienmitglieder ziehen 🎲</button>
+                        <div id="family-result" class="result-text"></div>
+                    </div>
+
+                    • <b>Umsetzung:</b> Sucht euch direkt in den Ausstellungsräumen (Plan B: im Kreuzgang oder vor der Tür) ein ruhiges Eckchen und nehmt euren fiktiven, gespielten Dialog auf. Zwei Schüler schlüpfen in die Rollen der gezogenen Personen und streiten über das Detail aus der Führung. Ein dritter moderiert als „Reporter“ kurz an.
+                </div>
+                
+                <h4>B. Multiple Choice</h4>
+                <div class="quiz-question">
+                    <p><b>1. Welcher Roman von Thomas Mann spielt in Lübeck und basiert stark auf der Geschichte seiner eigenen Familie?</b></p>
+                    <div class="quiz-options" id="q10">
+                        <label><input type="radio" name="q10" value="wrong"> Der Zauberberg</label>
+                        <label><input type="radio" name="q10" value="correct"> Buddenbrooks</label>
+                        <label><input type="radio" name="q10" value="wrong"> Der Tod in Venedig</label>
+                    </div>
+                </div>
+
+                <div class="quiz-question">
+                    <p><b>2. In welchem Werk von Bruder Heinrich Mann wird ein autoritärer Lehrer kritisiert?</b></p>
+                    <div class="quiz-options" id="q11">
+                        <label><input type="radio" name="q11" value="wrong"> Der Untertan</label>
+                        <label><input type="radio" name="q11" value="correct"> Professor Unrat</label>
+                        <label><input type="radio" name="q11" value="wrong"> Die Armen</label>
+                    </div>
+                </div>
+
+                <div class="quiz-question">
+                    <p><b>3. Wohin ging die Familie Mann 1933 zunächst ins Exil?</b></p>
+                    <div class="quiz-options" id="q12">
+                        <label><input type="radio" name="q12" value="wrong"> USA</label>
+                        <label><input type="radio" name="q12" value="wrong"> Frankreich</label>
+                        <label><input type="radio" name="q12" value="correct"> In die Schweiz</label>
+                    </div>
+                </div>
+
+                <button onclick="checkAnswers(['q10', 'q11', 'q12'])">Antworten prüfen & speichern</button>
+                <button class="secondary" onclick="showScreen('screen-dashboard')">Zurück zur Übersicht</button>
+            </div>
+        </div>
+
+        <!-- 7. STATION 5: THEATER -->
+        <div id="station-theater" class="hidden">
+            <div class="card">
+                <h3>🎭 5. Theater Lübeck („Felix Krull“)</h3>
+                <div class="task-box">
+                    <b>A. Hauptaufgabe: „Die 90-Sekunden-Blitzkritik“ (Video/Audio, max. 90 Sek.)</b><br>
+                    • <b>Arbeitsauftrag:</b> Direkt auf dem Vorplatz nach dem Theaterbesuch aufnehmen! Da ihr die Handlung des Romans kennt, konzentriert euch auf die theatralische Umsetzung. Benennt ein konkretes Inszenierungsmittel (ein bestimmtes Kostüm, ein Bühnenbild-Element, eine Lichtstimmung oder die Spielweise). Erklärt: Wie wurde das Motiv der „Hochstapelei“ und der Illusion heute Abend auf der Bühne erzeugt? Hat diese Regie-Entscheidung für euch funktioniert?
+                </div>
+                <button class="secondary" onclick="showScreen('screen-dashboard')">Zurück zur Übersicht</button>
+            </div>
+        </div>
+
+        <!-- 8. WAHLBEREICH -->
+        <div id="station-freizeit" class="hidden">
+            <div class="card">
+                <h3>🎲 6. Wahlbereich & Specials</h3>
+                <p>Jede Gruppe muss mindestens <b>ZWEI</b> der folgenden Aufgaben absolvieren (für Bonuspunkte auch mehr).</p>
+                
+                <div class="task-box"><b>Option 1: Buddenbrooks auf dem Weihnachtsmarkt (Gourmet-Video, 45 Sek)</b><br>Holt euch Glühwein/Punsch/Mutzen und bewertet den Snack im extrem hochtrabenden, aristokratischen Sprachstil der Kaufmannsfamilie! <i>(„Wahrlich, dieses Heißgetränk ist ein herrlicher Labsal...“)</i></div>
+                <div class="task-box"><b>Option 2: Die Marzipan-Metamorphose (Foto)</b><br>Besucht den Niederegger-Salon. Stellt euch neben eine lebensgroße Marzipanfigur, nehmt exakt die gleiche Pose ein und schießt ein Foto. Legt in einer App eurer Wahl eine witzige Sprechblase auf das Bild.</div>
+                <div class="task-box"><b>Option 3: Der Produkt-Pitch (Video, 30 Sek)</b><br>Erfindet eine fiktive, von der Fahrt inspirierte Marzipansorte <i>(z. B. „Willy-Brandt-Ostpolitik mit feurigem Chili“)</i> und pitcht sie vor dem Niederegger-Schaufenster im Verkäuferstil.</div>
+                <div class="task-box"><b>Option 4: Lübeck-Soundscape (Audio)</b><br>Fangt drei typische O-Töne (Glocken, Möwen, Knarzen) ein. Besprecht die Tonspur danach kurz: Warum fängt das die Atmosphäre der Fahrt ein?</div>
+                <div class="task-box"><b>Option 5: Die literarische Foto-Story (Inszenierung)</b><br>Stellt an einem typischen Ort eine Szene aus <i>Felix Krull</i> oder den <i>Manns</i> nach. Foto machen und mit einer modernen Social-Media-Caption versehen.</div>
+                <div class="task-box"><b>Option 6: Die „Felix-Krull-Lüge“ (Video, 45 Sek)</b><br>Stellt euch vor ein völlig langweiliges Objekt (Mülleimer, Schild). Filmt einen Touristen-Guide und dichtet dem Objekt völlig überzeugend eine absolut absurde historische Bedeutung an!</div>
+                
+                <button class="secondary" onclick="showScreen('screen-dashboard')">Zurück zur Übersicht</button>
+            </div>
+        </div>
+
+        <!-- 9. ABSCHLUSS & PADLET UPLOAD SCREEN -->
+        <div id="screen-summary" class="hidden">
+            <div class="card" style="border: 3px solid var(--primary);">
+                <h3>✅ Deine Digitale Mappe</h3>
+                <p>Hallo <b id="sum-name"></b>, hier ist deine persönliche Zusammenfassung.</p>
+
+                <div class="task-box">
+                    <h4>Deine Quiz-Punkte</h4>
+                    <table style="width:100%; border-collapse:collapse;"><tbody id="sum-table"></tbody></table>
+                    <p>Gesamt: <b style="font-size:1.2em; color:var(--primary);"><span id="sum-score">0</span> / 12 Punkten</b></p>
+                    <p style="margin-bottom:0;">Dein Text (Günter-Grass-Haus):</p>
+                    <i id="sum-text" style="display:block; background:#fff; padding:10px; border:1px solid #ccc; margin-top:5px; min-height:40px;"></i>
+                    <button class="secondary" onclick="copy(state.text.trim(), 'Dein Text')">Nur meinen Text kopieren</button>
+                </div>
+
+                <div class="task-box">
+                    <h4>1. Ergebnis abgeben</h4>
+                    <p>Kopiere dein Ergebnis und füge es als Beitrag in DEINE Padlet-Spalte ein. Nichts abtippen und die letzte Zeile (Code) nicht verändern.</p>
+                    <button onclick="copy(report(), 'Dein Ergebnis')">📋 Ergebnis kopieren</button>
+                    <button id="share-button" class="secondary hidden">Ergebnis teilen</button>
+                    <textarea id="report" rows="6" readonly aria-label="Dein Ergebnis als Text"></textarea>
+                </div>
+
+                <div style="background: #fff3cd; padding: 15px; border-radius: 8px; border: 1px solid #ffeeba;">
+                    <h4>2. Medien im Padlet hochladen</h4>
+                    <p>Hak ab, ob du dir alle Medien von deiner Gruppe schicken lassen hast. Lade dann alles in DEINE Spalte im Padlet hoch:</p>
+                    <label class="checklist-item"><input type="checkbox"> Ergebnis (Text von oben) eingefügt</label><br>
+                    <label class="checklist-item"><input type="checkbox"> <b>Video/Audio:</b> Station 2 (Zeitzeugen-Podcast)</label><br>
+                    <label class="checklist-item"><input type="checkbox"> <b>Foto:</b> Station 3 (Wort & Bild Selfies)</label><br>
+                    <label class="checklist-item"><input type="checkbox"> <b>Video:</b> Station 4 (Beziehungs-Interview)</label><br>
+                    <label class="checklist-item"><input type="checkbox"> <b>Video/Audio:</b> Station 5 (Blitzkritik Theater)</label><br>
+                    <label class="checklist-item"><input type="checkbox"> <b>Datei:</b> Wahlaufgabe 1 (Specials)</label><br>
+                    <label class="checklist-item"><input type="checkbox"> <b>Datei:</b> Wahlaufgabe 2 (Specials)</label><br>
+                    
+                    <!-- Padlet Einbettung -->
+                    <div class="padlet-embed" style="border:1px solid rgba(0,0,0,0.1);border-radius:2px;box-sizing:border-box;overflow:hidden;position:relative;width:100%;background:#F4F4F4;margin-top:20px;">
+                        <p style="padding:0;margin:0">
+                            <iframe id="padlet-frame" title="Padlet" data-src="https://padlet.com/embed/s025vrfpbs2zz19dmf3v" frameborder="0" allow="camera;microphone;geolocation;display-capture;clipboard-write" style="width:100%;height:608px;display:block;padding:0;margin:0"></iframe>
+                        </p>
+                    </div>
+                    
+                    <!-- Klickbarer Button als Alternative -->
+                    <button class="success" style="margin-top:20px;" onclick="window.open('https://padlet.com/embed/s025vrfpbs2zz19dmf3v', '_blank')">🚀 Hier klicken, um zum Padlet zu gehen</button>
+                </div>
+                
+                <button class="secondary" onclick="showScreen('screen-dashboard')">Zurück zur Übersicht</button>
+                <button class="secondary" onclick="resetAll()" style="background:#fff; color:#8a1c1c; border:1px solid #8a1c1c; margin-top:30px;">Alle Eingaben löschen (neu beginnen)</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'luebeck-challenge-v1';
+        const SCREENS = ['screen-login', 'screen-dashboard', 'station-allgemein', 'station-willy', 'station-grass', 'station-annen', 'station-theater', 'station-freizeit', 'screen-summary'];
+        const $ = id => document.getElementById(id);
+        const emptyState = () => ({ id: "", name: "", answers: {}, checked: {}, text: "", pair: "", checklist: [], screen: 'screen-login' });
+
+        let state = emptyState();
+        try {
+            state = Object.assign(state, JSON.parse(localStorage.getItem(STORAGE_KEY)) || {});
+        } catch (e) { /* nicht lesbar: leer starten */ }
+
+        function save() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                $('storage-warning').classList.add('hidden');
+                return true;
+            } catch (e) {
+                $('storage-warning').classList.remove('hidden');
+                return false;
+            }
+        }
+
+        function login() {
+            const name = $('nameInput').value.trim();
+            if (name === "") { alert("Bitte gib deinen Namen ein!"); return; }
+            state.name = name;
+            showName();
+            showScreen('screen-dashboard');
+            if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+        }
+
+        function showName() {
+            $('student-name-display').textContent = state.name;
+            $('user-display').classList.toggle('hidden', !state.name);
+        }
+
+        function display(screenId) {
+            if (!SCREENS.includes(screenId) || !state.name) screenId = 'screen-login';
+            SCREENS.forEach(id => $(id).classList.toggle('hidden', id !== screenId));
+            state.screen = screenId;
+            const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+            $('install-box').classList.toggle('hidden', installed || !['screen-login', 'screen-dashboard'].includes(screenId));
+            if (screenId === 'screen-summary') fillSummary();
+            save();
+            window.scrollTo(0, 0);
+        }
+
+        // history sorgt dafür, dass die Zurück-Taste nicht die App schließt
+        function showScreen(screenId) {
+            history.pushState({ screen: screenId }, '');
+            display(screenId);
+        }
+        window.addEventListener('popstate', e => display(e.state ? e.state.screen : 'screen-dashboard'));
+
+        // Ausgewertete Fragen werden eingefärbt und gesperrt
+        function mark(qId) {
+            document.getElementsByName(qId).forEach(opt => {
+                opt.disabled = true;
+                if (opt.value === 'correct') opt.parentElement.classList.add('correct');
+                else if (opt.checked) opt.parentElement.classList.add('wrong');
+            });
+        }
+
+        function isRight(qId) {
+            const opt = document.getElementsByName(qId)[state.answers[qId]];
+            return !!opt && opt.value === 'correct';
+        }
+
+        function checkAnswers(questionIds) {
+            if (questionIds.some(q => state.answers[q] === undefined)) {
+                alert("Du hast noch nicht alle Fragen auf dieser Seite beantwortet!");
+                return;
+            }
+            questionIds.forEach(q => { state.checked[q] = true; mark(q); });
+            save();
+            alert("Ergebnis gespeichert! Richtig: " + questionIds.filter(isRight).length + " / " + questionIds.length);
+        }
+
+        function countWords() {
+            const n = state.text.split(/\s+/).filter(Boolean).length;
+            $('word-count').textContent = n;
+            $('word-count').parentElement.style.color = n > 150 ? '#c00' : '';
+        }
+
+        function saveText() {
+            state.text = $('grass-text').value;
+            alert(save() ? "Text gespeichert! Er taucht am Ende in deiner Zusammenfassung auf."
+                         : "Speichern nicht möglich! Bitte kopiere deinen Text in die Notizen.");
+        }
+
+        function showPair() {
+            const box = $('family-result');
+            box.textContent = "";
+            if (!state.pair) return;
+            const span = document.createElement('span');
+            span.style.cssText = 'color:var(--primary); font-size:1.3em; display:block;';
+            span.textContent = state.pair;
+            box.append("Euer Paar lautet:", span);
+        }
+
+        function drawFamily() {
+            if (state.pair && !confirm("Ihr habt schon ein Paar gezogen. Wirklich neu ziehen?")) return;
+            const pairs = [
+                "Thomas Mann & Heinrich Mann",
+                "Klaus Mann & Thomas Mann",
+                "Erika Mann & Klaus Mann",
+                "Katia Mann & Thomas Mann"
+            ];
+            state.pair = pairs[Math.floor(Math.random() * pairs.length)];
+            save();
+            showPair();
+        }
+
+        const STATIONS = [
+            ['1. Lübeck Allgemein', ['q1', 'q2', 'q3']],
+            ['2. Willy-Brandt-Haus', ['q4', 'q5', 'q6']],
+            ['3. Günter-Grass-Haus', ['q7', 'q8', 'q9']],
+            ['4. St. Annen Museum', ['q10', 'q11', 'q12']]
+        ];
+        // null = Station noch nicht ausgewertet
+        const points = () => STATIONS.map(([, qs]) => qs.every(q => state.checked[q]) ? qs.filter(isRight).length : null);
+        const label = p => p === null ? 'nicht geprüft' : p + ' / 3';
+
+        function report() {
+            if (!state.id) { state.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); save(); }
+            const p = points();
+            const data = { id: state.id, n: state.name, s: p, t: state.text.trim(), p: state.pair };
+            const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data))));
+            return ['Lübeck-Challenge: ' + state.name,
+                ...STATIONS.map(([title], i) => title + ': ' + label(p[i])),
+                'Gesamt: ' + p.reduce((a, b) => a + (b || 0), 0) + ' / 12',
+                '', 'Text (Günter-Grass-Haus):', state.text.trim() || '-', '',
+                'LC1:' + code + ':LC'].join('\n');
+        }
+
+        async function copy(text, what) {
+            if (!text) { alert("Du hast noch keinen Text eingegeben."); return; }
+            try {
+                await navigator.clipboard.writeText(text);
+                alert(what + " wurde kopiert. Jetzt im Padlet einfügen.");
+            } catch (e) {
+                alert("Kopieren nicht möglich. Bitte den Text im Feld lange antippen, alles auswählen und kopieren.");
+            }
+        }
+
+        function fillSummary() {
+            $('sum-name').textContent = state.name;
+            const p = points();
+            $('sum-table').replaceChildren(...STATIONS.map(([title], i) => {
+                const row = document.createElement('tr');
+                row.insertCell().textContent = title;
+                const cell = row.insertCell();
+                cell.textContent = label(p[i]);
+                cell.style.cssText = 'text-align:right; font-weight:bold; white-space:nowrap;';
+                return row;
+            }));
+            $('sum-score').textContent = p.reduce((a, b) => a + (b || 0), 0);
+            $('sum-text').textContent = state.text.trim() || "Du hast keinen Text eingegeben.";
+            $('report').value = report();
+            const frame = $('padlet-frame');
+            if (!frame.src && navigator.onLine) frame.src = frame.dataset.src;
+        }
+
+        function generateSummary() { showScreen('screen-summary'); }
+
+        function resetAll() {
+            if (!confirm("Wirklich ALLE Eingaben dieser Mappe löschen? Das kann nicht rückgängig gemacht werden.")) return;
+            state = emptyState();
+            save();
+            location.reload();
+        }
+
+        // ---------- Gespeicherten Stand wiederherstellen ----------
+        document.querySelectorAll('input[type="radio"]').forEach(radio => {
+            const index = Array.from(document.getElementsByName(radio.name)).indexOf(radio);
+            radio.autocomplete = 'off';
+            radio.checked = state.answers[radio.name] === index;
+            radio.addEventListener('change', () => { state.answers[radio.name] = index; save(); });
+        });
+        Object.keys(state.checked).forEach(mark);
+
+        $('grass-text').value = state.text;
+        $('grass-text').addEventListener('input', e => { state.text = e.target.value; countWords(); save(); });
+        countWords();
+
+        document.querySelectorAll('input[type="checkbox"]').forEach((box, i) => {
+            box.autocomplete = 'off';
+            box.checked = !!state.checklist[i];
+            box.addEventListener('change', () => { state.checklist[i] = box.checked; save(); });
+        });
+
+        if (navigator.share) {
+            $('share-button').classList.remove('hidden');
+            $('share-button').addEventListener('click', () => navigator.share({ text: report() }).catch(() => {}));
+        }
+        $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+        showName();
+        showPair();
+        const start = state.name ? (state.screen === 'screen-login' ? 'screen-dashboard' : state.screen) : 'screen-login';
+        history.replaceState({ screen: start }, '');
+        display(start);
+
+        // ---------- Installation & Offline-Betrieb ----------
+        let installPrompt = null;
+        window.addEventListener('beforeinstallprompt', e => {
+            e.preventDefault();
+            installPrompt = e;
+        });
+
+        function installHelp() {
+            const ua = navigator.userAgent;
+            if (location.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(location.hostname))
+                return "Von hier aus ist keine Installation möglich: Die App wurde als Datei bzw. ohne HTTPS geöffnet. Sie muss auf einen Webserver hochgeladen und über einen Link mit https:// aufgerufen werden.";
+            if (/FBAN|FBAV|Instagram|WhatsApp|Snapchat|Line\/|; wv\)/.test(ua))
+                return "Du bist im Browser einer anderen App. Öffne den Link in Safari (iPhone) oder Chrome (Android).";
+            if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1))
+                return "iPhone/iPad: 1. Teilen-Symbol antippen (Quadrat mit Pfeil nach oben, evtl. erst über „…“). 2. Nach unten scrollen und „Zum Home-Bildschirm“ wählen. 3. „Hinzufügen“ antippen.";
+            return "Android: 1. Browser-Menü öffnen (⋮ oder ☰). 2. „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen. 3. Bestätigen. Falls der Punkt fehlt, den Link in Chrome öffnen.";
+        }
+
+        $('install-button').addEventListener('click', async () => {
+            if (installPrompt) {
+                const prompt = installPrompt;
+                installPrompt = null;
+                prompt.prompt();
+                if ((await prompt.userChoice).outcome === 'accepted') $('install-box').classList.add('hidden');
+                return;
+            }
+            $('install-help').textContent = installHelp();
+            $('install-help').classList.remove('hidden');
+        });
+        window.addEventListener('appinstalled', () => $('install-box').classList.add('hidden'));
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    </script>
+</body>
+</html>

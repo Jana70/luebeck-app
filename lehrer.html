@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Lübeck – Lehrerübersicht</title>
+<link rel="icon" href="icon-192.png">
+<style>
+body{font-family:'Segoe UI',Tahoma,Verdana,sans-serif;background:#f4f4f9;color:#333;margin:0;line-height:1.5}
+header{background:#8a1c1c;color:#fff;padding:15px;text-align:center}
+main{max-width:900px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:10px;padding:16px;margin-bottom:16px;box-shadow:0 4px 6px rgba(0,0,0,.1)}
+textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px}
+button{background:#8a1c1c;color:#fff;border:0;border-radius:5px;padding:10px 14px;font-weight:bold;margin:6px 6px 0 0;cursor:pointer}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid #ddd;padding:8px;text-align:left;vertical-align:top}
+td.text{white-space:pre-wrap;min-width:220px}
+</style>
+</head>
+<body>
+<header><h2 style="margin:0">Lehrerübersicht</h2></header>
+<main>
+<div class="card">
+  <p>Kopiere die Padlet-Beiträge der Schüler hier hinein (einzeln oder mehrere auf einmal) und tippe auf „Einlesen“.</p>
+  <textarea id="input" rows="6" placeholder="Beiträge hier einfügen..." aria-label="Beiträge"></textarea>
+  <button id="read">Einlesen</button>
+  <p id="message" aria-live="polite"></p>
+</div>
+<div class="card">
+  <b id="count"></b>
+  <div class="scroll"><table>
+    <thead><tr><th>Name</th><th>St. 1</th><th>St. 2</th><th>St. 3</th><th>St. 4</th><th>Gesamt</th><th>Paar</th><th>Text</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <button id="csv">Als Tabelle (CSV) speichern</button>
+  <button id="clear">Alle löschen</button>
+</div>
+</main>
+<script>
+const KEY = 'luebeck-lehrer-v1';
+const $ = id => document.getElementById(id);
+let results = {};
+try { results = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+
+const sorted = () => Object.values(results).sort((a, b) => a.n.localeCompare(b.n, 'de'));
+const total = r => r.s.reduce((a, b) => a + (b || 0), 0);
+const values = r => [r.n, ...r.s.map(p => p === null ? '–' : p), total(r), r.p || '–', r.t || '–'];
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(results)); }
+  catch (e) { alert('Speichern nicht möglich. Bitte als CSV sichern.'); }
+}
+
+function decode(code) {
+  const bytes = Uint8Array.from(atob(code.replace(/\s/g, '')), c => c.charCodeAt(0));
+  const r = JSON.parse(new TextDecoder().decode(bytes));
+  const ok = typeof r.id === 'string' && typeof r.n === 'string' && typeof r.t === 'string' && typeof r.p === 'string'
+    && Array.isArray(r.s) && r.s.length === 4 && r.s.every(p => p === null || [0, 1, 2, 3].includes(p));
+  if (!ok) throw new Error('ungültig');
+  return r;
+}
+
+function render() {
+  $('rows').replaceChildren(...sorted().map(r => {
+    const row = document.createElement('tr');
+    values(r).forEach((v, i) => {
+      const cell = row.insertCell();
+      cell.textContent = v;
+      if (i === 7) cell.className = 'text';
+    });
+    const button = document.createElement('button');
+    button.textContent = '✕';
+    button.title = 'Eintrag löschen';
+    button.onclick = () => { if (confirm('Eintrag von ' + r.n + ' löschen?')) { delete results[r.id]; save(); render(); } };
+    row.insertCell().append(button);
+    return row;
+  }));
+  $('count').textContent = Object.keys(results).length + ' Abgaben';
+}
+
+$('read').onclick = () => {
+  let good = 0, bad = 0;
+  const input = $('input').value;
+  for (const match of input.matchAll(/LC1:([A-Za-z0-9+\/=\s]+):LC/g)) {
+    try { const r = decode(match[1]); results[r.id] = r; good++; } catch (e) { bad++; }
+  }
+  save(); render();
+  $('message').textContent = good || bad
+    ? good + ' Abgabe(n) eingelesen' + (bad ? ', ' + bad + ' beschädigt.' : '.')
+    : 'Kein Code gefunden. Die letzte Zeile (LC1:…:LC) muss vollständig mitkopiert werden.';
+  if (good && !bad) $('input').value = '';
+};
+
+$('csv').onclick = () => {
+  // führende = + - @ entschärfen, damit Excel nichts als Formel ausführt
+  const cell = v => '"' + String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const lines = [['Name', 'Station 1', 'Station 2', 'Station 3', 'Station 4', 'Gesamt', 'Paar', 'Text'], ...sorted().map(values)];
+  const blob = new Blob(['﻿' + lines.map(l => l.map(cell).join(';')).join('\r\n')], { type: 'text/csv' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'luebeck-ergebnisse.csv';
+  link.click();
+};
+
+$('clear').onclick = () => { if (confirm('Wirklich alle Abgaben löschen?')) { results = {}; save(); render(); } };
+render();
+</script>
+</body>
+</html>
